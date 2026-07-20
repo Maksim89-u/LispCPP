@@ -29,7 +29,12 @@ class Expr {
     std::optional<std::variant<int, std::string, std::vector<Expr>>> data;
 
   public:
-    Expr(Type type) { this->type = type; }
+    Expr(Type type) {
+        this->type = type;
+        if (type == Type::List) {
+            data = std::vector<Expr>{};
+        }
+    }
 
     Expr() = default;
 
@@ -54,6 +59,11 @@ class Expr {
         return type.value();
     }
 
+    [[nodiscard]]
+    std::optional<Type> getTypeNoError() const {
+        return type;
+    }
+
     void append(char toAppend) {
         if (!data) {
             data = toAppend;
@@ -73,11 +83,21 @@ class Expr {
             }
         }
     }
+
+    void append(const Expr &toAppend) {
+        if (!data) {
+            data = std::vector<Expr>{};
+        } else {
+            if (std::holds_alternative<std::vector<Expr>>(data.value())) {
+                std::get<std::vector<Expr>>(data.value()).push_back(toAppend);
+            }
+        }
+    }
 };
 
 std::vector<Expr> tokenize(const std::string &code) {
 
-    std::vector<Expr> tokens = {Expr(Type::LeftParen)};
+    std::vector<Expr> tokens = {};
 
     bool stringActive = false;
     bool symbolActive = false;
@@ -98,10 +118,6 @@ std::vector<Expr> tokenize(const std::string &code) {
                 stringActive = true;
                 current.setType(Type::String);
             }
-        } else if ((std::isalpha(piece) != 0) && !stringActive &&
-                   !symbolActive) {
-            symbolActive = true;
-            current.setType(Type::Symbol);
         } else if ((std::isdigit(piece) != 0) && !stringActive &&
                    !integerActive) {
             integerActive = true;
@@ -110,10 +126,14 @@ std::vector<Expr> tokenize(const std::string &code) {
         } else if ((piece == ' ' || piece == ')') && !stringActive) {
             symbolActive = false;
             integerActive = false;
-            tokens.push_back(std::move(current));
+            if (current.getTypeNoError()) {
+                tokens.push_back(std::move(current));
+            }
             current = Expr();
+        } else if (!stringActive && !symbolActive) {
+            symbolActive = true;
+            current.setType(Type::Symbol);
         }
-
         std::println("string: {} symbol: {} integer: {}", stringActive,
                      symbolActive, integerActive);
 
@@ -129,9 +149,66 @@ std::vector<Expr> tokenize(const std::string &code) {
             tokens.emplace_back(Type::RightParen);
         }
     }
-    tokens.emplace_back(Type::RightParen);
 
     return tokens;
+}
+
+std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
+                                             const std::vector<Expr> &exprVec) {
+
+    int startParens = 0;
+    int endParens = 0;
+
+    std::vector<Expr> list;
+
+    if (exprVec.at(startIndex).getType() != Type::LeftParen) {
+        std::println(stderr, "Error from function \"getList\": \"startIndex\" "
+                             "isnt the index of a \"LeftParen\" type");
+        std::exit(1);
+    }
+
+    for (size_t i = startIndex; i < exprVec.size(); i++) {
+        const Expr &expr = exprVec.at(i);
+
+        switch (expr.getType()) {
+        case Type::LeftParen:
+            startParens++;
+            break;
+
+        case Type::RightParen:
+            endParens++;
+            break;
+        }
+
+        if (startParens == endParens && (startParens + endParens) != 0) {
+            return std::make_pair(list, i);
+        }
+        if (i != startIndex) {
+            list.push_back(expr);
+        }
+    }
+
+    std::println(stderr, "Error from function \"getList\": Number of \"(\" "
+                         "isn't equivelent to the number of \")\"");
+    std::exit(1);
+}
+
+Expr turnIntoAST(const std::vector<Expr> &exprVec) {
+    Expr exprList = Expr(Type::List);
+
+    for (size_t i = 0; i < exprVec.size(); i++) {
+        const Expr &expr = exprVec.at(i);
+
+        if (expr.getType() == Type::LeftParen) {
+            auto [list, index] = getList(i, exprVec);
+            exprList.append(turnIntoAST(list));
+            i = index;
+        }
+
+        exprList.append(expr);
+    }
+
+    return exprList;
 }
 
 int main(int argc, char *argv[]) {
@@ -156,5 +233,5 @@ int main(int argc, char *argv[]) {
 
     std::cout << code << '\n';
 
-    auto value = tokenize(code);
+    Expr AST = turnIntoAST(tokenize(code));
 }
