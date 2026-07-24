@@ -14,6 +14,25 @@
 
 #include <algorithm>
 
+#define TRY(expr)                                                              \
+    ({                                                                         \
+        auto tmp = (expr);                                                     \
+        if (!tmp)                                                              \
+            return std::unexpected(tmp.error());                               \
+        *tmp;                                                                  \
+    })
+
+std::optional<int> toIntIfWhole(double x) {
+    if (std::trunc(x) == x) {
+        return static_cast<int>(x);
+    }
+
+    return std::nullopt;
+}
+
+template <typename T>
+concept IntOrDouble = std::same_as<T, int> || std::same_as<T, double>;
+
 using std::istreambuf_iterator;
 
 enum class Type : std::uint8_t {
@@ -26,6 +45,14 @@ enum class Type : std::uint8_t {
     List,
 };
 
+namespace Mode {
+
+struct Check {};
+
+struct Run {};
+
+} // namespace Mode
+
 class Expr {
   private:
     std::optional<Type> type;
@@ -35,6 +62,20 @@ class Expr {
   public:
     std::optional<std::variant<int, double, std::string, std::vector<Expr>>>
         data;
+
+    template <typename T> Expr(Type type, T valueForData) {
+        this->type = type;
+        if (type == Type::List) {
+            data = std::vector<Expr>{};
+        }
+        if (type == Type::Double) {
+            data = double(valueForData);
+        }
+        if (type == Type::Integer) {
+            data = int(valueForData);
+        }
+        data = valueForData;
+    }
 
     Expr(Type type) {
         this->type = type;
@@ -120,7 +161,87 @@ class Expr {
             }
         }
     }
+
+    // auto getValue(Type type) {
+    //     assert(type != Type::LeftParen || type != Type::RightParen || type !=
+    //     Type::List);
+
+    //     switch (type) {
+    //     case Type::Symbol:
+    //         return std::get<std::string>(data.value());
+    //         exit;
+    //     case Type::String:
+    //         return std::get<std::string>(data.value());
+    //         exit;
+    //     case Type::Integer:
+    //         return std::get<int>(data.value());
+    //     }
+    // }
 };
+
+using Arguments = std::vector<Expr>;
+
+template <typename T> using Expected = std::expected<T, std::string>;
+
+namespace Function {
+
+auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
+    -> Expected<void> {
+    assert(args.size() != 0);
+    assert(args[0].getType() == Type::Symbol);
+    assert(args[1].data && args[2].data);
+
+    if (!(args.size() == 3)) {
+        return std::unexpected(std::format(
+            "ArgumentError: Function \"{}\" requires 2 parameters, "
+            "but {} were provided",
+            std::get<std::string>(args[0].data.value()), args.size() - 1));
+    }
+
+    if (args[1].getType() != Type::Integer) {
+        return std::unexpected(
+            std::format("TypeError: Function parameter 1 of \"{}\" requires "
+                        "type \"Integer\", but another type was provided",
+                        std::get<std::string>(args[0].data.value())));
+    }
+
+    if (args[2].getType() != Type::Integer) {
+        return std::unexpected(
+            std::format("TypeError: Function parameter 2 of \"{}\" requires "
+                        "type \"Integer\", but another type was provided",
+                        std::get<std::string>(args[0].data.value())));
+    }
+
+    return {};
+}
+
+auto plus([[maybe_unused]] Mode::Run mode, const Arguments &args) -> Expr {
+
+    double result;
+    std::visit(
+        [&result](const auto &x, const auto &y) {
+            using T = std::remove_cvref_t<decltype(x)>;
+            using U = std::remove_cvref_t<decltype(y)>;
+
+            if constexpr (IntOrDouble<T> && IntOrDouble<U>) {
+
+                result = x + y;
+            }
+        },
+        args[1].data.value(), args[2].data.value());
+    auto ifResultInt = toIntIfWhole(result);
+    if (ifResultInt) {
+        return Expr(Type::Integer, ifResultInt.value());
+    }
+    return Expr(Type::Double, result);
+}
+
+auto plus(const Arguments &args) -> Expected<Expr> {
+    TRY(plus(Mode::Check{}, args));
+    return plus(Mode::Run{}, args);
+}
+
+} // namespace Function
 
 std::vector<Expr> tokenize(const std::string &code) {
 
