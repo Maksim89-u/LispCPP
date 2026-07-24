@@ -1,4 +1,7 @@
+#include <cassert>
 #include <cctype>
+#include <cmath>
+#include <concepts>
 #include <expected>
 #include <fstream>
 #include <iostream>
@@ -15,6 +18,7 @@ using std::istreambuf_iterator;
 
 enum class Type : std::uint8_t {
     Integer,
+    Double,
     String,
     Symbol,
     LeftParen,
@@ -26,9 +30,12 @@ class Expr {
   private:
     std::optional<Type> type;
 
-    std::optional<std::variant<int, std::string, std::vector<Expr>>> data;
+    std::optional<int> floatingNum;
 
   public:
+    std::optional<std::variant<int, double, std::string, std::vector<Expr>>>
+        data;
+
     Expr(Type type) {
         this->type = type;
         if (type == Type::List) {
@@ -74,14 +81,34 @@ class Expr {
         }
     }
 
-    void append(int toAppend) {
+    void append(int toAppend, bool floating = false) {
+        if (floating) {
+            if (!floatingNum) {
+                floatingNum = toAppend;
+
+            } else {
+                floatingNum = (10 * floatingNum.value()) + toAppend;
+            }
+        }
         if (!data) {
-            data = toAppend;
+            data = static_cast<int>(toAppend);
         } else {
             if (std::holds_alternative<int>(data.value())) {
                 data = (10 * std::get<int>(data.value())) + toAppend;
             }
         }
+    }
+
+    void floatingDone() {
+        assert(floatingNum);
+        while (floatingNum > 1) {
+            floatingNum = floatingNum.value() * 0.1;
+        }
+        assert(type);
+        assert(type.value() == Type::Integer);
+        data = static_cast<double>(std::get<int>(data.value()) +
+                                   floatingNum.value());
+        type = Type::Double;
     }
 
     void append(const Expr &toAppend) {
@@ -102,6 +129,7 @@ std::vector<Expr> tokenize(const std::string &code) {
     bool stringActive = false;
     bool symbolActive = false;
     bool integerActive = false;
+    bool doubleActive = false;
 
     Expr current;
 
@@ -119,18 +147,26 @@ std::vector<Expr> tokenize(const std::string &code) {
                 current.setType(Type::String);
             }
         } else if ((std::isdigit(piece) != 0) && !stringActive &&
-                   !integerActive) {
+                   !integerActive && !doubleActive) {
             integerActive = true;
             current.setType(Type::Integer);
+        } else if (piece == '.' && integerActive) {
+            integerActive = false;
+            doubleActive = true;
 
         } else if ((piece == ' ' || piece == ')') && !stringActive) {
             symbolActive = false;
             integerActive = false;
+            if (doubleActive) {
+                current.floatingDone();
+            }
+            doubleActive = false;
             if (current.getTypeNoError()) {
                 tokens.push_back(std::move(current));
             }
             current = Expr();
-        } else if (!stringActive && !symbolActive) {
+        } else if (!stringActive && !symbolActive && !integerActive &&
+                   !doubleActive) {
             symbolActive = true;
             current.setType(Type::Symbol);
         }
@@ -139,6 +175,9 @@ std::vector<Expr> tokenize(const std::string &code) {
 
         if (stringActive || symbolActive || integerActive) {
             current.append(piece);
+        }
+        if (doubleActive && piece != '.') {
+            current.append(piece, true);
         }
 
         if (piece == '(') {
