@@ -113,16 +113,19 @@ class Expr {
     }
 
     void append(char toAppend) {
+        std::string toAppendString;
+        toAppendString += toAppend;
         if (std::holds_alternative<std::monostate>(data)) {
-            data = toAppend;
+            data = toAppendString;
         } else {
             if (std::holds_alternative<std::string>(data)) {
-                data = std::get<std::string>(data) + toAppend;
+                data =
+                    std::string(std::get<std::string>(data) + toAppendString);
             }
         }
     }
 
-    void append(int toAppend, bool floating = false) {
+    void append(int toAppend, bool floating) {
         if (floating) {
             if (!floatingNum) {
                 floatingNum = toAppend;
@@ -130,8 +133,7 @@ class Expr {
             } else {
                 floatingNum = (10 * floatingNum.value()) + toAppend;
             }
-        }
-        if (std::holds_alternative<std::monostate>(data)) {
+        } else if (std::holds_alternative<std::monostate>(data)) {
             data = static_cast<int>(toAppend);
         } else {
             if (std::holds_alternative<int>(data)) {
@@ -142,14 +144,15 @@ class Expr {
 
     void floatingDone() {
         assert(floatingNum);
-        while (floatingNum > 1) {
-            floatingNum = floatingNum.value() * 0.1;
+        double floatingNumDouble = floatingNum.value();
+        while (floatingNumDouble >= 1) {
+            floatingNumDouble = floatingNumDouble * 0.1;
         }
         assert(type);
         assert(type.value() == Type::Integer);
         assert(!std::holds_alternative<std::monostate>(data));
 
-        data = static_cast<double>(std::get<int>(data) + floatingNum.value());
+        data = static_cast<double>(std::get<int>(data) + floatingNumDouble);
         type = Type::Double;
     }
 
@@ -273,18 +276,24 @@ std::vector<Expr> tokenize(const std::string &code) {
             }
             current = Expr();
         } else if (!stringActive && !symbolActive && !integerActive &&
-                   !doubleActive) {
+                   !doubleActive && piece != '(') {
             symbolActive = true;
             current.setType(Type::Symbol);
         }
         std::println("string: {} symbol: {} integer: {}", stringActive,
                      symbolActive, integerActive);
 
-        if (stringActive || symbolActive || integerActive) {
+        if (stringActive || symbolActive) {
             current.append(piece);
         }
+        if (integerActive) {
+            assert(std::isdigit(static_cast<unsigned char>(piece)));
+            current.append(static_cast<int>(piece - '0'), false);
+        }
+
         if (doubleActive && piece != '.') {
-            current.append(piece, true);
+            assert(std::isdigit(static_cast<unsigned char>(piece)));
+            current.append(static_cast<int>(piece - '0'), true);
         }
 
         if (piece == '(') {
