@@ -60,7 +60,7 @@ class Expr {
     std::optional<int> floatingNum;
 
   public:
-    std::optional<std::variant<int, double, std::string, std::vector<Expr>>>
+    std::variant<std::monostate, int, double, std::string, std::vector<Expr>>
         data;
 
     template <typename T> Expr(Type type, T valueForData) {
@@ -113,11 +113,11 @@ class Expr {
     }
 
     void append(char toAppend) {
-        if (!data) {
+        if (std::holds_alternative<std::monostate>(data)) {
             data = toAppend;
         } else {
-            if (std::holds_alternative<std::string>(data.value())) {
-                data = std::get<std::string>(data.value()) + toAppend;
+            if (std::holds_alternative<std::string>(data)) {
+                data = std::get<std::string>(data) + toAppend;
             }
         }
     }
@@ -131,11 +131,11 @@ class Expr {
                 floatingNum = (10 * floatingNum.value()) + toAppend;
             }
         }
-        if (!data) {
+        if (std::holds_alternative<std::monostate>(data)) {
             data = static_cast<int>(toAppend);
         } else {
-            if (std::holds_alternative<int>(data.value())) {
-                data = (10 * std::get<int>(data.value())) + toAppend;
+            if (std::holds_alternative<int>(data)) {
+                data = (10 * std::get<int>(data)) + toAppend;
             }
         }
     }
@@ -147,36 +147,21 @@ class Expr {
         }
         assert(type);
         assert(type.value() == Type::Integer);
-        data = static_cast<double>(std::get<int>(data.value()) +
-                                   floatingNum.value());
+        assert(!std::holds_alternative<std::monostate>(data));
+
+        data = static_cast<double>(std::get<int>(data) + floatingNum.value());
         type = Type::Double;
     }
 
     void append(const Expr &toAppend) {
-        if (!data) {
+        if (std::holds_alternative<std::monostate>(data)) {
             data = std::vector<Expr>{};
         } else {
-            if (std::holds_alternative<std::vector<Expr>>(data.value())) {
-                std::get<std::vector<Expr>>(data.value()).push_back(toAppend);
+            if (std::holds_alternative<std::vector<Expr>>(data)) {
+                std::get<std::vector<Expr>>(data).push_back(toAppend);
             }
         }
     }
-
-    // auto getValue(Type type) {
-    //     assert(type != Type::LeftParen || type != Type::RightParen || type !=
-    //     Type::List);
-
-    //     switch (type) {
-    //     case Type::Symbol:
-    //         return std::get<std::string>(data.value());
-    //         exit;
-    //     case Type::String:
-    //         return std::get<std::string>(data.value());
-    //         exit;
-    //     case Type::Integer:
-    //         return std::get<int>(data.value());
-    //     }
-    // }
 };
 
 using Arguments = std::vector<Expr>;
@@ -189,27 +174,28 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
     -> Expected<void> {
     assert(args.size() != 0);
     assert(args[0].getType() == Type::Symbol);
-    assert(args[1].data && args[2].data);
+    assert(std::holds_alternative<std::vector<Expr>>(args[1].data));
+    assert(std::holds_alternative<std::vector<Expr>>(args[2].data));
 
     if (!(args.size() == 3)) {
-        return std::unexpected(std::format(
-            "ArgumentError: Function \"{}\" requires 2 parameters, "
-            "but {} were provided",
-            std::get<std::string>(args[0].data.value()), args.size() - 1));
+        return std::unexpected(
+            std::format("ArgumentError: Function \"{}\" requires 2 parameters, "
+                        "but {} were provided",
+                        std::get<std::string>(args[0].data), args.size() - 1));
     }
 
     if (args[1].getType() != Type::Integer) {
         return std::unexpected(
             std::format("TypeError: Function parameter 1 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
-                        std::get<std::string>(args[0].data.value())));
+                        std::get<std::string>(args[0].data)));
     }
 
     if (args[2].getType() != Type::Integer) {
         return std::unexpected(
             std::format("TypeError: Function parameter 2 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
-                        std::get<std::string>(args[0].data.value())));
+                        std::get<std::string>(args[0].data)));
     }
 
     return {};
@@ -228,7 +214,7 @@ auto plus([[maybe_unused]] Mode::Run mode, const Arguments &args) -> Expr {
                 result = x + y;
             }
         },
-        args[1].data.value(), args[2].data.value());
+        args[1].data, args[2].data);
     auto ifResultInt = toIntIfWhole(result);
     if (ifResultInt) {
         return Expr(Type::Integer, ifResultInt.value());
