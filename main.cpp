@@ -359,8 +359,11 @@ Expr turnIntoAST(const std::vector<Expr> &exprVec) {
             exprList.append(turnIntoAST(list));
             i = index;
         }
+        if ((expr.getType() != Type::LeftParen) &&
+            (expr.getType() != Type::RightParen)) {
 
-        exprList.append(expr);
+            exprList.append(expr);
+        }
     }
 
     return exprList;
