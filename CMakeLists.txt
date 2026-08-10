@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD 23)
 
 add_executable(lisp 
 src/main.cpp
+src/expr.cpp
+src/function.cpp
+src/ast.cpp
+src/tokenizer.cpp
 )
 
 target_compile_options(lisp PRIVATE
