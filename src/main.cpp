@@ -15,6 +15,8 @@
 
 #include <algorithm>
 
+#define STRINGIFY(x) #x
+
 #define TRY(expr)                                                              \
     ({                                                                         \
         auto tmp = (expr);                                                     \
@@ -89,10 +91,34 @@ class Expr {
         }
     }
 
-    // implicit
-    Expr(std::vector<Expr> &vec) {
+    explicit Expr(std::vector<Expr> &vec) {
         this->type = Type::List;
         data = vec;
+    }
+
+    explicit Expr(std::string &str, Type type) {
+        if (type == Type::String || type == Type::Symbol) {
+            data = str;
+            this->type = type;
+        } else {
+            std::println(
+                stderr,
+                "If you pass a string to the \"{}\" class constructor, the "
+                "type has to be either \"{}\" or \"{}\"",
+                STRINGIFY(Expr), STRINGIFY(Type::Symbol),
+                STRINGIFY(Type::String));
+            std::terminate();
+        }
+    }
+
+    explicit Expr(double num) {
+        data = num;
+        this->type = Type::Double;
+    }
+
+    explicit Expr(int num) {
+        data = num;
+        this->type = Type::Integer;
     }
 
     Expr() = default;
@@ -297,78 +323,95 @@ auto print(const Arguments &args) -> Expected<Expr> {
 
 } // namespace Function
 
+size_t processString(const std::string &code, size_t index,
+                     std::vector<Expr> &tokens) {
+    assert(code[index] == '\"');
+
+    std::string buffer;
+
+    size_t i = index + 1;
+    for (; code[i] == '\"'; ++i) {
+        buffer += code[i];
+    }
+
+    tokens.emplace_back(buffer, Type::String);
+
+    return i;
+}
+
+size_t processNum(const std::string &code, size_t index,
+                  std::vector<Expr> &tokens) {
+    assert(std::isdigit(code[index]));
+
+    std::string buffer;
+
+    size_t i = index;
+    for (; code[i] != ' ' && code[i] != ')'; ++i) {
+        buffer += code[i];
+    }
+
+    int value = 0;
+
+    auto result =
+        std::from_chars(buffer.data(), buffer.data() + buffer.size(), value);
+
+    if (result.ec == std::errc::invalid_argument) {
+        std::println(stderr, "Not a valid number");
+        std::terminate();
+    } else if (result.ec == std::errc::result_out_of_range) {
+        std::println(stderr, "Number is too large or too small for this type");
+        std::terminate();
+    }
+
+    tokens.emplace_back(value);
+
+    return i - 1;
+}
+
+size_t processSymbol(const std::string &code, size_t index,
+                     std::vector<Expr> &tokens) {
+    assert(!(code[index] == '\"'));
+    assert(!(std::isdigit(code[index])));
+
+    std::string buffer;
+
+    size_t i = index;
+    for (; code[i] != ' ' && code[i] != ')'; ++i) {
+        buffer += code[i];
+    }
+
+    tokens.emplace_back(buffer, Type::Symbol);
+
+    return i - 1;
+}
+
 std::vector<Expr> tokenize(const std::string &code) {
 
     std::vector<Expr> tokens = {};
-
-    bool stringActive = false;
-    bool symbolActive = false;
-    bool integerActive = false;
-    bool doubleActive = false;
-
-    Expr current;
 
     for (size_t i = 0; i < code.size(); i++) {
         char piece = code.at(i);
 
         // TODO: Add escape character support
-        if (piece == '"') {
-            if (stringActive) {
-                stringActive = false;
-                tokens.push_back(std::move(current));
-                current = Expr();
-            } else {
-                stringActive = true;
-                current.setType(Type::String);
-            }
-        } else if ((std::isdigit(piece) != 0) && !stringActive &&
-                   !integerActive && !doubleActive) {
-            integerActive = true;
-            current.setType(Type::Integer);
-        } else if (piece == '.' && integerActive) {
-            integerActive = false;
-            doubleActive = true;
-
-        } else if ((piece == ' ' || piece == ')') && !stringActive) {
-            symbolActive = false;
-            integerActive = false;
-            if (doubleActive) {
-                current.floatingDone();
-            }
-            doubleActive = false;
-            if (current.getTypeNoError()) {
-                tokens.push_back(std::move(current));
-            }
-            current = Expr();
-        } else if (!stringActive && !symbolActive && !integerActive &&
-                   !doubleActive && piece != '(') {
-            symbolActive = true;
-            current.setType(Type::Symbol);
+        std::cout << piece << std::endl;
+        if (piece == '(') {
+            tokens.emplace_back(Type::LeftParen);
+        } else if (piece == ')') {
+            tokens.emplace_back(Type::RightParen);
+        } else if (std::isdigit(piece) != 0) {
+            i = processNum(code, i, tokens);
+        } else if (piece == '"') {
+            i = processString(code, i, tokens);
+        } else if (piece == ' ') {
+            continue;
+        } else {
+            i = processSymbol(code, i, tokens);
         }
         // std::println("string: {} symbol: {} integer: {}", stringActive,
         //              symbolActive, integerActive);
-
-        if (stringActive || symbolActive) {
-            current.append(piece);
-        }
-        if (integerActive) {
-            assert(std::isdigit(static_cast<unsigned char>(piece)));
-            current.append(static_cast<int>(piece - '0'), false);
-        }
-
-        if (doubleActive && piece != '.') {
-            assert(std::isdigit(static_cast<unsigned char>(piece)));
-            current.append(static_cast<int>(piece - '0'), true);
-        }
-
-        if (piece == '(') {
-            tokens.emplace_back(Type::LeftParen);
-        }
-
-        if (piece == ')') {
-            tokens.emplace_back(Type::RightParen);
-        }
     }
+
+    std::println("{}", tokens.size());
 
     return tokens;
 }
@@ -414,6 +457,7 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
 }
 
 Expr turnIntoAST(const std::vector<Expr> &exprVec) {
+    std::println("{}", exprVec.size());
     Expr exprList = Expr(Type::List);
 
     for (size_t i = 0; i < exprVec.size(); i++) {
@@ -491,7 +535,7 @@ Expected<Expr> executeAST(Expr &AST) {
     }
     Expr funcArgsExpr = Expr(funcArgs);
 
-    if (ifStopRunning(funcArgs)) {
+    if (ifStopRunning(funcArgsExpr)) {
 
         return funcArgsExpr;
     }
