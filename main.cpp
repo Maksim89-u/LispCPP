@@ -79,11 +79,20 @@ class Expr {
         data = valueForData;
     }
 
-    Expr(Type type) {
+    explicit Expr(Type type) {
         this->type = type;
         if (type == Type::List) {
             data = std::vector<Expr>{};
         }
+        if (type == Type::Void) {
+            data = std::monostate{};
+        }
+    }
+
+    // implicit
+    Expr(std::vector<Expr> &vec) {
+        this->type = Type::List;
+        data = vec;
     }
 
     Expr() = default;
@@ -193,14 +202,16 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
             args.size() - 1));
     }
 
-    if (args[1].getType() != Type::Integer) {
+    if (args[1].getType() != Type::Integer &&
+        args[1].getType() != Type::Double) {
         return std::unexpected(
             std::format("TypeError: Function parameter 1 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
                         std::get<std::string>(args[0].data)));
     }
 
-    if (args[2].getType() != Type::Integer) {
+    if (args[2].getType() != Type::Integer &&
+        args[2].getType() != Type::Double) {
         return std::unexpected(
             std::format("TypeError: Function parameter 2 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
@@ -257,8 +268,8 @@ auto print([[maybe_unused]] Mode::Check mode, const Arguments &args)
 }
 
 auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
-    for (const Expr &arg : args) {
-
+    for (size_t i = 1; i < args.size(); ++i) {
+        const Expr &arg = args[i];
         std::visit(
             [](auto &&x) {
                 using T = std::decay_t<decltype(x)>;
@@ -278,10 +289,10 @@ auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
     }
 }
 
-auto print(const Arguments &args) -> Expected<void> {
+auto print(const Arguments &args) -> Expected<Expr> {
     TRY(print(Mode::Check{}, args));
     print(Mode::Run{}, args);
-    return {};
+    return Expr(Type::Void);
 }
 
 } // namespace Function
@@ -334,8 +345,8 @@ std::vector<Expr> tokenize(const std::string &code) {
             symbolActive = true;
             current.setType(Type::Symbol);
         }
-        std::println("string: {} symbol: {} integer: {}", stringActive,
-                     symbolActive, integerActive);
+        // std::println("string: {} symbol: {} integer: {}", stringActive,
+        //              symbolActive, integerActive);
 
         if (stringActive || symbolActive) {
             current.append(piece);
@@ -423,6 +434,71 @@ Expr turnIntoAST(const std::vector<Expr> &exprVec) {
     return exprList;
 }
 
+Expected<Expr> executeFunction(Arguments &args) {
+
+    assert(args[0].getType() == Type::Symbol);
+    std::string_view funcName = std::get<std::string>(args[0].data);
+    if (funcName == "print") {
+        return TRY(Function::print(args));
+    } else if (funcName == "+") {
+        return TRY(Function::plus(args));
+    }
+    return std::unexpected(
+        std::format("Error: there is no such function \"{}\"", funcName));
+}
+
+bool ifStopRunning(const Expr &expr) {
+    switch (expr.getType()) {
+    case Type::Symbol:
+        return false;
+        break;
+
+    case Type::List:
+        return ifStopRunning(std::get<std::vector<Expr>>(expr.data)[0]);
+        break;
+
+    default:
+        return true;
+        break;
+    }
+}
+
+Expected<Expr> executeAST(Expr &AST) {
+    assert(AST.getType() == Type::List);
+
+    auto exprList = std::get<std::vector<Expr>>(AST.data);
+
+    if ((exprList[0].getType() != Type::Symbol) &&
+        (exprList[0].getType() != Type::List)) {
+        std::cout << "First Expr isn't symbol on line: " << __LINE__ << '\n';
+        std::exit(1);
+    }
+
+    Arguments funcArgs;
+
+    for (Expr &expr : exprList) {
+
+        switch (expr.getType()) {
+
+        case Type::List:
+            expr = TRY(executeAST(expr));
+            funcArgs.push_back(expr);
+            break;
+        default:
+            funcArgs.push_back(expr);
+            break;
+        }
+    }
+    Expr funcArgsExpr = Expr(funcArgs);
+
+    if (ifStopRunning(funcArgs)) {
+
+        return funcArgsExpr;
+    }
+
+    return executeFunction(funcArgs);
+}
+
 int main(int argc, char *argv[]) {
 
     if (argc == 1) {
@@ -446,4 +522,9 @@ int main(int argc, char *argv[]) {
     std::cout << code << '\n';
 
     Expr AST = turnIntoAST(tokenize(code));
+    Expected<Expr> execResult = executeAST(AST);
+    if (!execResult) {
+        std::println(stderr, "{}", execResult.error());
+        return 1;
+    }
 }
