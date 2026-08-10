@@ -1,3 +1,4 @@
 build/
+lisp/
 .clangd
-test.lsp
+compile_commands.json
