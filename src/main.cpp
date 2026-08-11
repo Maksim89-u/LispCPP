@@ -1,19 +1,7 @@
-#include <cassert>
-#include <cctype>
-#include <cmath>
-#include <concepts>
-#include <expected>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <print>
-#include <sstream>
 #include <string>
-#include <utility>
-#include <variant>
-#include <vector>
-
-#include <algorithm>
 
 #include "ast.hpp"
 #include "expr.hpp"
