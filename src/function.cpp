@@ -36,7 +36,7 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
     -> Expected<void> {
 
     const int requiredArgs = 3;
-    assert(args.size() != 0);
+    assert(!args.empty());
     assert(args[0].getType() == Type::Symbol);
     assert(std::holds_alternative<std::string>(args[0].data));
     assert(!std::holds_alternative<std::monostate>(args[1].data));
@@ -73,15 +73,16 @@ auto plus([[maybe_unused]] Mode::Run mode, const Arguments &args) -> Expr {
     double result;
     std::visit(
         [&result](const auto &x, const auto &y) {
-            using T = std::remove_cvref_t<decltype(x)>;
-            using U = std::remove_cvref_t<decltype(y)>;
+          using T = std::remove_cvref_t<decltype(x)>;
+          using U = std::remove_cvref_t<decltype(y)>;
 
-            if constexpr (IntOrDouble<T> && IntOrDouble<U>) {
+          if constexpr (IntOrDouble<T> && IntOrDouble<U>) {
 
-                result = x + y;
-            }
+            result = x + y;
+          }
         },
         args[1].data, args[2].data);
+    std::cout << result << '\n';
     auto ifResultInt = toIntIfWhole(result);
     if (ifResultInt) {
         return Expr(Type::Integer, ifResultInt.value());

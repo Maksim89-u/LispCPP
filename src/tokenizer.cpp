@@ -37,11 +37,18 @@ size_t processNum(const std::string &code, size_t index,
         buffer += code[i];
     }
 
-    int value = 0;
+    double value = 0;
+
+    std::println("processNum value before: {}", buffer);
 
     auto result =
         std::from_chars(buffer.data(), buffer.data() + buffer.size(), value);
 
+
+
+
+
+    
     if (result.ec == std::errc::invalid_argument) {
         std::println(stderr, "Not a valid number");
         std::terminate();
@@ -49,6 +56,8 @@ size_t processNum(const std::string &code, size_t index,
         std::println(stderr, "Number is too large or too small for this type");
         std::terminate();
     }
+
+    std::println("processNum value after: {}", value);
 
     tokens.emplace_back(value);
 
@@ -80,7 +89,7 @@ std::vector<Expr> tokenize(const std::string &code) {
         char piece = code.at(i);
 
         // TODO: Add escape character support
-        std::cout << piece << std::endl;
+        // std::cout << piece << std::endl;
         if (piece == '(') {
             tokens.emplace_back(Type::LeftParen);
         } else if (piece == ')') {
@@ -98,7 +107,7 @@ std::vector<Expr> tokenize(const std::string &code) {
         //              symbolActive, integerActive);
     }
 
-    std::println("{}", tokens.size());
+    // std::println("{}", tokens.size());
 
     return tokens;
 }

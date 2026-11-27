@@ -58,7 +58,7 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
 }
 
 Expr turnIntoAST(const std::vector<Expr> &exprVec) {
-    std::println("{}", exprVec.size());
+    // std::println("{}", exprVec.size());
     Expr exprList = Expr(Type::List);
 
     for (size_t i = 0; i < exprVec.size(); i++) {
