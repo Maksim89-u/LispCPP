@@ -1,0 +1,8 @@
+CompileFlags:
+  Add: [-Wall, -Wextra, -std=c++23]
+
+Diagnostics:
+  ClangTidy: true
+
+InlayHints:
+  Enabled: true
