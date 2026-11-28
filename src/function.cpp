@@ -37,7 +37,7 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
 
     const int requiredArgs = 3;
     assert(!args.empty());
-    assert(args[0].getType() == Type::Symbol);
+    assert(std::holds_alternative<Symbol>(args[0].data));
     assert(std::holds_alternative<std::string>(args[0].data));
     assert(!std::holds_alternative<std::monostate>(args[1].data));
     assert(!std::holds_alternative<std::monostate>(args[2].data));
@@ -50,16 +50,16 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
             args.size() - 1));
     }
 
-    if (args[1].getType() != Type::Integer &&
-        args[1].getType() != Type::Double) {
+    if (std::holds_alternative<int>(args[1].data) &&
+      std::holds_alternative<double>(args[1].data)) {
         return std::unexpected(
             std::format("TypeError: Function parameter 1 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
                         std::get<std::string>(args[0].data)));
     }
 
-    if (args[2].getType() != Type::Integer &&
-        args[2].getType() != Type::Double) {
+    if (std::holds_alternative<int>(args[2].data) &&
+      std::holds_alternative<double>(args[2].data)) {
         return std::unexpected(
             std::format("TypeError: Function parameter 2 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
@@ -85,9 +85,9 @@ auto plus([[maybe_unused]] Mode::Run mode, const Arguments &args) -> Expr {
     std::cout << result << '\n';
     auto ifResultInt = toIntIfWhole(result);
     if (ifResultInt) {
-        return Expr(Type::Integer, ifResultInt.value());
+        return Expr(*ifResultInt);
     }
-    return Expr(Type::Double, result);
+    return Expr(result);
 }
 
 auto plus(const Arguments &args) -> Expected<Expr> {
@@ -99,7 +99,7 @@ auto print([[maybe_unused]] Mode::Check mode, const Arguments &args)
     -> Expected<void> {
 
     assert(args.size() != 0);
-    assert(args[0].getType() == Type::Symbol);
+    assert(std::holds_alternative<Symbol>(args[0].data));
 
     for (const Expr &arg : args) {
         assert(!std::holds_alternative<std::monostate>(arg.data));
@@ -116,6 +116,7 @@ auto print([[maybe_unused]] Mode::Check mode, const Arguments &args)
     return {};
 }
 
+	
 auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
     for (size_t i = 1; i < args.size(); ++i) {
         const Expr &arg = args[i];
@@ -126,7 +127,11 @@ auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
                 if constexpr (std::is_same_v<T, std::monostate>) {
                     std::exit(1);
                 } else if constexpr (std::is_same_v<T, std::vector<Expr>>) {
-                    std::exit(1);
+                  std::exit(1);
+                } else if constexpr (std::is_same_v<T, RightParen> || std::is_same_v<T, LeftParen>) {
+                  std::exit(1);
+                } else if constexpr (std::is_same_v<T, Symbol>) {
+                  std::exit(1);                  
                 } else if constexpr (std::is_same_v<T, double>) {
                     std::cout << std::fixed << std::setprecision(2) << x
                               << '\n';
@@ -141,14 +146,14 @@ auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
 auto print(const Arguments &args) -> Expected<Expr> {
     TRY(print(Mode::Check{}, args));
     print(Mode::Run{}, args);
-    return Expr(Type::Void);
+    return Expr(std::monostate{});
 }
 
 } // namespace Function
 
 Expected<Expr> executeFunction(Arguments &args) {
 
-    assert(args[0].getType() == Type::Symbol);
+  assert(std::holds_alternative<Symbol>(args[0].data));
     std::string_view funcName = std::get<std::string>(args[0].data);
     if (funcName == "print") {
         return TRY(Function::print(args));

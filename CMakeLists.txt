@@ -10,6 +10,7 @@ src/expr.cpp
 src/function.cpp
 src/ast.cpp
 src/tokenizer.cpp
+src/types.cpp
 )
 
 target_compile_options(lisp PRIVATE

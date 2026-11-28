@@ -10,54 +10,6 @@
 
 Expr::Expr() = default;
 
-Expr::Expr(Type type) {
-    this->type = type;
-    if (type == Type::List) {
-        data = std::vector<Expr>{};
-    }
-    if (type == Type::Void) {
-        data = std::monostate{};
-    }
-}
-
-Expr::Expr(std::vector<Expr> &vec) {
-    this->type = Type::List;
-    data = vec;
-}
-
-Expr::Expr(std::string &str, Type type) {
-    if (type == Type::String || type == Type::Symbol) {
-        data = str;
-        this->type = type;
-    } else {
-        std::println(
-            stderr,
-            "If you pass a string to the \"{}\" class constructor, the "
-            "type has to be either \"{}\" or \"{}\"",
-            STRINGIFY(Expr), STRINGIFY(Type::Symbol), STRINGIFY(Type::String));
-        std::terminate();
-    }
-}
-
-Expr::Expr(double num) {
-    data = num;
-    this->type = Type::Double;
-}
-
-Expr::Expr(int num) {
-    data = num;
-    this->type = Type::Integer;
-}
-
-Type Expr::getType() const {
-    if (!type) {
-        std::println(stderr,
-                     "Error: \"getType\" called when there was no type");
-        std::exit(1);
-    }
-
-    return type.value();
-}
 
 void Expr::append(char toAppend) {
     std::string toAppendString;

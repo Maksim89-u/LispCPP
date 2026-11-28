@@ -21,7 +21,7 @@ size_t processString(const std::string &code, size_t index,
         buffer += code[i];
     }
 
-    tokens.emplace_back(buffer, Type::String);
+    tokens.emplace_back(buffer);
 
     return i;
 }
@@ -76,7 +76,7 @@ size_t processSymbol(const std::string &code, size_t index,
         buffer += code[i];
     }
 
-    tokens.emplace_back(buffer, Type::Symbol);
+    tokens.emplace_back(Symbol(buffer));
 
     return i - 1;
 }
@@ -91,9 +91,9 @@ std::vector<Expr> tokenize(const std::string &code) {
         // TODO: Add escape character support
         // std::cout << piece << std::endl;
         if (piece == '(') {
-            tokens.emplace_back(Type::LeftParen);
+          tokens.emplace_back(LeftParen{});
         } else if (piece == ')') {
-            tokens.emplace_back(Type::RightParen);
+          tokens.emplace_back(RightParen{});
         } else if (std::isdigit(piece) != 0) {
             i = processNum(code, i, tokens);
         } else if (piece == '"') {

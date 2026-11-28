@@ -25,7 +25,7 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
 
     std::vector<Expr> list;
 
-    if (exprVec.at(startIndex).getType() != Type::LeftParen) {
+    if (!std::holds_alternative<LeftParen>(exprVec.at(startIndex).data)) {
         std::println(stderr, "Error from function \"getList\": \"startIndex\" "
                              "isnt the index of a \"LeftParen\" type");
         std::exit(1);
@@ -34,16 +34,12 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
     for (size_t i = startIndex; i < exprVec.size(); i++) {
         const Expr &expr = exprVec.at(i);
 
-        switch (expr.getType()) {
-        case Type::LeftParen:
-            startParens++;
-            break;
-
-        case Type::RightParen:
-            endParens++;
-            break;
+        if (std::holds_alternative<LeftParen>(expr.data)) {
+          startParens++;
         }
-
+        if (std::holds_alternative<RightParen>(expr.data)) {
+          startParens++;
+        }
         if (startParens == endParens && (startParens + endParens) != 0) {
             return std::make_pair(list, i);
         }
@@ -59,18 +55,18 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
 
 Expr turnIntoAST(const std::vector<Expr> &exprVec) {
     // std::println("{}", exprVec.size());
-    Expr exprList = Expr(Type::List);
+    Expr exprList = Expr(std::vector<Expr>{});
 
     for (size_t i = 0; i < exprVec.size(); i++) {
         const Expr &expr = exprVec.at(i);
 
-        if (expr.getType() == Type::LeftParen) {
+        if (std::holds_alternative<LeftParen>(expr.data)) {
             auto [list, index] = getList(i, exprVec);
             exprList.append(turnIntoAST(list));
             i = index;
         }
-        if ((expr.getType() != Type::LeftParen) &&
-            (expr.getType() != Type::RightParen)) {
+        if ((!std::holds_alternative<LeftParen>(expr.data)) &&
+					(!std::holds_alternative<RightParen>(expr.data))) {
 
             exprList.append(expr);
         }
@@ -80,28 +76,24 @@ Expr turnIntoAST(const std::vector<Expr> &exprVec) {
 }
 
 bool ifStopRunning(const Expr &expr) {
-    switch (expr.getType()) {
-    case Type::Symbol:
+    if (std::holds_alternative<Symbol>(expr.data)) {
         return false;
-        break;
-
-    case Type::List:
+    }
+		if (std::holds_alternative<std::vector<Expr>>(expr.data)) {
         return ifStopRunning(std::get<std::vector<Expr>>(expr.data)[0]);
-        break;
-
-    default:
+    }
+    else {
         return true;
-        break;
     }
 }
 
 Expected<Expr> executeAST(Expr &AST) {
-    assert(AST.getType() == Type::List);
+  assert(std::holds_alternative<std::vector<Expr>>(AST.data));
 
     auto exprList = std::get<std::vector<Expr>>(AST.data);
 
-    if ((exprList[0].getType() != Type::Symbol) &&
-        (exprList[0].getType() != Type::List)) {
+  if ((!std::holds_alternative<Symbol>(exprList[0].data)) &&
+    (!std::holds_alternative<std::vector<Expr>>(exprList[0].data))) {
         std::cout << "First Expr isn't symbol on line: " << __LINE__ << '\n';
         std::exit(1);
     }
@@ -109,16 +101,12 @@ Expected<Expr> executeAST(Expr &AST) {
     Arguments funcArgs;
 
     for (Expr &expr : exprList) {
-
-        switch (expr.getType()) {
-
-        case Type::List:
+			  if (std::holds_alternative<std::vector<Expr>>(expr.data)) {
             expr = TRY(executeAST(expr));
             funcArgs.push_back(expr);
-            break;
-        default:
+        }
+        else {
             funcArgs.push_back(expr);
-            break;
         }
     }
     Expr funcArgsExpr = Expr(funcArgs);
