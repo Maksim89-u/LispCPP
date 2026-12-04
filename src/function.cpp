@@ -38,7 +38,6 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
     const int requiredArgs = 3;
     assert(!args.empty());
     assert(std::holds_alternative<Symbol>(args[0].data));
-    assert(std::holds_alternative<std::string>(args[0].data));
     assert(!std::holds_alternative<std::monostate>(args[1].data));
     assert(!std::holds_alternative<std::monostate>(args[2].data));
 
@@ -46,7 +45,7 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
         return std::unexpected(std::format(
             "ArgumentError: Function \"{}\" requires {} parameters, "
             "but {} were provided",
-            std::get<std::string>(args[0].data), requiredArgs - 1,
+            std::get<Symbol>(args[0].data)._data, requiredArgs - 1,
             args.size() - 1));
     }
 
@@ -55,7 +54,7 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
         return std::unexpected(
             std::format("TypeError: Function parameter 1 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
-                        std::get<std::string>(args[0].data)));
+                        std::get<Symbol>(args[0].data)._data));
     }
 
     if (std::holds_alternative<int>(args[2].data) &&
@@ -63,7 +62,7 @@ auto plus([[maybe_unused]] Mode::Check mode, const Arguments &args)
         return std::unexpected(
             std::format("TypeError: Function parameter 2 of \"{}\" requires "
                         "type \"Integer\", but another type was provided",
-                        std::get<std::string>(args[0].data)));
+                        std::get<Symbol>(args[0].data)._data));
     }
     return {};
 }
@@ -110,7 +109,7 @@ auto print([[maybe_unused]] Mode::Check mode, const Arguments &args)
         return std::unexpected(std::format(
             "ArgumentError: Function \"{}\" requires {} parameters, "
             "but {} were provided",
-            std::get<std::string>(args[0].data), "infinite", args.size() - 1));
+            std::get<Symbol>(args[0].data)._data, "infinite", args.size() - 1));
     }
 
     return {};
@@ -154,7 +153,7 @@ auto print(const Arguments &args) -> Expected<Expr> {
 Expected<Expr> executeFunction(Arguments &args) {
 
   assert(std::holds_alternative<Symbol>(args[0].data));
-    std::string_view funcName = std::get<std::string>(args[0].data);
+    std::string_view funcName = std::get<Symbol>(args[0].data)._data;
     if (funcName == "print") {
         return TRY(Function::print(args));
     } else if (funcName == "+") {
