@@ -10,21 +10,19 @@
 
 class Expr {
   private:
-    std::optional<int> floatingNum;
+  std::optional<int> m_line_number;
 
   public:
-  std::variant<std::monostate, int, double, std::string, std::vector<Expr>, Symbol, LeftParen, RightParen> data;
+  std::variant<std::monostate, int, double, std::string, std::vector<Expr>, Symbol, LeftParen, RightParen, NewLine> data;
 
   template<typename T>
 	explicit Expr(T value);
 
   Expr();
 
-  void append(char toAppend);
-	
-  void append(int toAppend, bool floating);
+  void append(const Expr& toAppend);
 
-  void append(const Expr &toAppend);
+  void addLineNum(const int line_number);
 };
 
 #include "expr.tpp"

@@ -53,27 +53,32 @@ std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
     std::exit(1);
 }
 
-Expr turnIntoAST(const std::vector<Expr> &exprVec) {
+Expr turnIntoAST(const std::vector<Expr> &exprVec, int& line_number) {
     // std::println("{}", exprVec.size());
     Expr exprList = Expr(std::vector<Expr>{});
 
     for (size_t i = 0; i < exprVec.size(); i++) {
-        const Expr &expr = exprVec.at(i);
+        Expr expr = exprVec.at(i);
 
         if (std::holds_alternative<LeftParen>(expr.data)) {
             auto [list, index] = getList(i, exprVec);
-            exprList.append(turnIntoAST(list));
+            exprList.append(turnIntoAST(list, line_number));
             i = index;
         }
-        if ((!std::holds_alternative<LeftParen>(expr.data)) &&
+      
+        else if (std::holds_alternative<NewLine>(expr.data)) {
+          ++line_number;
+        }
+      
+        else if ((!std::holds_alternative<LeftParen>(expr.data)) &&
 					(!std::holds_alternative<RightParen>(expr.data))) {
-
-            exprList.append(expr);
+					expr.addLineNum(line_number);
+          exprList.append(expr);
         }
     }
 
     return exprList;
-}
+} 
 
 bool ifStopRunning(const Expr &expr) {
     if (std::holds_alternative<Symbol>(expr.data)) {

@@ -95,13 +95,15 @@ std::vector<Expr> tokenize(const std::string &code) {
         } else if (piece == ')') {
           tokens.emplace_back(RightParen{});
         } else if (std::isdigit(piece) != 0) {
-            i = processNum(code, i, tokens);
+          i = processNum(code, i, tokens);
         } else if (piece == '"') {
-            i = processString(code, i, tokens);
-        } else if (piece == ' ') {
-            continue;
+          i = processString(code, i, tokens);
+        } else if (piece == '\n') {
+					tokens.emplace_back(NewLine{});
+				} else if (piece == ' ') {
+          continue;
         } else {
-            i = processSymbol(code, i, tokens);
+          i = processSymbol(code, i, tokens);
         }
         // std::println("string: {} symbol: {} integer: {}", stringActive,
         //              symbolActive, integerActive);

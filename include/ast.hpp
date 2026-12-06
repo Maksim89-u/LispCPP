@@ -17,7 +17,7 @@
 std::pair<std::vector<Expr>, size_t> getList(size_t startIndex,
                                              const std::vector<Expr> &exprVec);
 
-Expr turnIntoAST(const std::vector<Expr> &exprVec);
+Expr turnIntoAST(const std::vector<Expr> &exprVec, int& line_number);
 
 bool ifStopRunning(const Expr &expr);
 

@@ -1,5 +1,6 @@
 #include "expr.hpp"
 
+#include <cassert>
 #include <optional>
 #include <print>
 #include <string>
@@ -10,36 +11,6 @@
 
 Expr::Expr() = default;
 
-
-void Expr::append(char toAppend) {
-    std::string toAppendString;
-    toAppendString += toAppend;
-    if (std::holds_alternative<std::monostate>(data)) {
-        data = toAppendString;
-    } else {
-        if (std::holds_alternative<std::string>(data)) {
-            data = std::string(std::get<std::string>(data) + toAppendString);
-        }
-    }
-}
-
-void Expr::append(int toAppend, bool floating) {
-    if (floating) {
-        if (!floatingNum) {
-            floatingNum = toAppend;
-
-        } else {
-            floatingNum = (10 * floatingNum.value()) + toAppend;
-        }
-    } else if (std::holds_alternative<std::monostate>(data)) {
-        data = static_cast<int>(toAppend);
-    } else {
-        if (std::holds_alternative<int>(data)) {
-            data = (10 * std::get<int>(data)) + toAppend;
-        }
-    }
-}
-
 void Expr::append(const Expr &toAppend) {
     if (std::holds_alternative<std::monostate>(data)) {
         data = std::vector<Expr>{};
@@ -48,4 +19,9 @@ void Expr::append(const Expr &toAppend) {
             std::get<std::vector<Expr>>(data).push_back(toAppend);
         }
     }
+}
+
+void Expr::addLineNum(const int line_number) {
+  assert(!m_line_number);
+  m_line_number = line_number;
 }

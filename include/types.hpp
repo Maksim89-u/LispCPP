@@ -6,6 +6,7 @@ class LeftParen {};
 
 class RightParen {};
 
+class NewLine {};
 
 class Symbol {
 public:
