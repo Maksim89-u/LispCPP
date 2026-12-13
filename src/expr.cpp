@@ -7,7 +7,6 @@
 #include <variant>
 #include <vector>
 
-#define STRINGIFY(x) #x
 
 Expr::Expr() = default;
 

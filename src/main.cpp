@@ -7,8 +7,8 @@
 #include "expr.hpp"
 #include "function.hpp"
 #include "tokenizer.hpp"
+#include "error.hpp"
 
-#define STRINGIFY(x) #x
 
 #define TRY(expr)                                                              \
     ({                                                                         \
@@ -37,6 +37,7 @@ int main(int argc, char *argv[]) {
 
     std::string code = std::string(istreambuf_iterator<char>(file),
                                    std::istreambuf_iterator<char>());
+		Error::addCode(code);
 
     std::cout << code << '\n';
 

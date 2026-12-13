@@ -11,6 +11,7 @@ src/function.cpp
 src/ast.cpp
 src/tokenizer.cpp
 src/types.cpp
+src/error.cpp
 )
 
 target_compile_options(lisp PRIVATE
