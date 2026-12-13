@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <print>
 
 #include "expr.hpp"
 
@@ -124,18 +125,29 @@ auto print([[maybe_unused]] Mode::Run mode, const Arguments &args) -> void {
                 using T = std::decay_t<decltype(x)>;
 
                 if constexpr (std::is_same_v<T, std::monostate>) {
-                    std::exit(1);
-                } else if constexpr (std::is_same_v<T, std::vector<Expr>>) {
                   std::exit(1);
-                } else if constexpr (std::is_same_v<T, RightParen> || std::is_same_v<T, LeftParen>) {
+                }
+                else if constexpr (std::is_same_v<T, std::vector<Expr>>) {
                   std::exit(1);
-                } else if constexpr (std::is_same_v<T, Symbol>) {
-                  std::exit(1);                  
-                } else if constexpr (std::is_same_v<T, double>) {
-                    std::cout << std::fixed << std::setprecision(2) << x
-                              << '\n';
-                } else {
-                    std::cout << x << '\n';
+                }
+                else if constexpr (std::is_same_v<T, RightParen> || std::is_same_v<T, LeftParen>) {
+                  std::exit(1);
+                }
+                else if constexpr (std::is_same_v<T, NewLine>) {
+									std::exit(1);
+                }
+                else if constexpr (std::is_same_v<T, Symbol>) {
+									std::println("{}", x._data);
+                }
+                else if constexpr (std::is_same_v<T, double>) {
+                  std::cout << std::fixed << std::setprecision(2) << x
+                    << '\n';
+                }
+                else if constexpr (std::is_same_v<T, std::string>) {
+									std::println("\"{}\"", x);
+                }
+                else {
+									std::println("{}", x);
                 }
             },
             arg.data);
